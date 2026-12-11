@@ -126,25 +126,78 @@ func TestRunInternalRebaseEnvInjection(t *testing.T) {
 	}
 }
 
-// TestRebaseArgs 变基参数:注入消息时前置 commit.cleanup=verbatim,
-// drop(不注入)与 --root 场景不追加该配置
+// TestRebaseArgs 变基参数:前置 -c 配置按模式展开,注入消息的 squash 带
+// commit.cleanup=verbatim,fixup 另带 rebase.autoSquash=false
 func TestRebaseArgs(t *testing.T) {
 	tests := []struct {
-		name     string
-		base     string
-		injected bool
-		want     []string
+		name    string
+		base    string
+		configs []string
+		want    []string
 	}{
-		{name: "注入消息", base: "abc123", injected: true, want: []string{"-c", "commit.cleanup=verbatim", "rebase", "-i", "abc123"}},
-		{name: "drop 不注入", base: "abc123", injected: false, want: []string{"rebase", "-i", "abc123"}},
-		{name: "root 注入", base: "--root", injected: true, want: []string{"-c", "commit.cleanup=verbatim", "rebase", "-i", "--root"}},
+		{name: "注入消息", base: "abc123", configs: rebaseConfigs("squash", true), want: []string{"-c", "commit.cleanup=verbatim", "rebase", "-i", "abc123"}},
+		{name: "drop 不注入", base: "abc123", configs: rebaseConfigs("drop", false), want: []string{"rebase", "-i", "abc123"}},
+		{name: "root 注入", base: "--root", configs: rebaseConfigs("squash", true), want: []string{"-c", "commit.cleanup=verbatim", "rebase", "-i", "--root"}},
+		{name: "fixup", base: "abc123", configs: rebaseConfigs("fixup", false), want: []string{"-c", "commit.cleanup=verbatim", "-c", "rebase.autoSquash=false", "rebase", "-i", "abc123"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := rebaseArgs(tt.base, tt.injected); strings.Join(got, " ") != strings.Join(tt.want, " ") {
-				t.Errorf("rebaseArgs(%q, %v) = %v, want %v", tt.base, tt.injected, got, tt.want)
+			if got := rebaseArgs(tt.base, tt.configs...); strings.Join(got, " ") != strings.Join(tt.want, " ") {
+				t.Errorf("rebaseArgs(%q, %v) = %v, want %v", tt.base, tt.configs, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestRunFixupRebaseEnvInjection fixup 模式:计划经序列编辑器按精确哈希重写,
+// 不需要消息编辑器(GIT_EDITOR=true),sources 随配置 JSON 传入
+func TestRunFixupRebaseEnvInjection(t *testing.T) {
+	tempDir, cleanup := testutil.CreateTempGitRepo(t)
+	defer cleanup()
+
+	originalDir, _ := os.Getwd()
+	defer os.Chdir(originalDir)
+	os.Chdir(tempDir)
+	testutil.RunGitCommand(t, tempDir, "commit", "--allow-empty", "-m", "base")
+
+	oldExe := executablePath
+	executablePath = func() (string, error) { return "/usr/bin/easyGit", nil }
+	defer func() { executablePath = oldExe }()
+
+	var gotArgs []string
+	var gotEnv []string
+	oldRun := runGitCommand
+	runGitCommand = func(args, env []string) error {
+		gotArgs = append([]string{}, args...)
+		gotEnv = append([]string{}, env...)
+		return nil
+	}
+	defer func() { runGitCommand = oldRun }()
+
+	if err := runFixupRebase("HEAD~1", "abc123", []string{"def456", "ghi789"}); err != nil {
+		t.Fatalf("runFixupRebase() error = %v", err)
+	}
+
+	wantArgs := []string{"-c", "commit.cleanup=verbatim", "-c", "rebase.autoSquash=false", "rebase", "-i", "HEAD~1"}
+	if strings.Join(gotArgs, " ") != strings.Join(wantArgs, " ") {
+		t.Errorf("args = %v, want %v", gotArgs, wantArgs)
+	}
+
+	env := make(map[string]string)
+	for _, kv := range gotEnv {
+		if i := strings.Index(kv, "="); i > 0 {
+			env[kv[:i]] = kv[i+1:]
+		}
+	}
+	if env["GIT_EDITOR"] != "true" {
+		t.Errorf("GIT_EDITOR = %q, want true", env["GIT_EDITOR"])
+	}
+	if _, ok := env["EASYGIT_COMMIT_MESSAGE"]; ok {
+		t.Error("fixup 模式不应注入 EASYGIT_COMMIT_MESSAGE")
+	}
+	wantConfig := `{"mode":"fixup","targets":["abc123"],"sources":["def456","ghi789"]}`
+	if env["EASYGIT_REBASE_CONFIG"] != wantConfig {
+		t.Errorf("EASYGIT_REBASE_CONFIG = %q, want %q", env["EASYGIT_REBASE_CONFIG"], wantConfig)
 	}
 }
 

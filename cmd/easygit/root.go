@@ -79,6 +79,8 @@ func updateRootCommandDescriptions() {
 			cmd.Short = i18n.T("rebase.short")
 		case "drop":
 			cmd.Short = i18n.T("drop.short")
+		case "fixup":
+			cmd.Short = i18n.T("fixup.short")
 		}
 	}
 }
@@ -123,6 +125,7 @@ func init() {
 		commands.ConfigCommand(),
 		commands.RebaseCommand(),
 		commands.DropCommand(),
+		commands.FixupCommand(),
 		commands.InternalRebaseEditorCommand(),
 		commands.InternalCommitMessageEditorCommand(),
 	)

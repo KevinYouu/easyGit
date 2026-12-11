@@ -1,6 +1,7 @@
 package gitcmd
 
 import (
+	"errors"
 	"fmt"
 
 	"charm.land/lipgloss/v2"
@@ -58,6 +59,10 @@ func Drop() error {
 	}
 
 	err = RunInternalRebase(parentHash, "drop", selectedHashes, "")
+	// 中止提示由冲突闭环打印(conflict.go),这里不再重复
+	if errors.Is(err, errConflictAborted) {
+		return nil
+	}
 	if err == nil {
 		fmt.Printf("\n%s %s\n",
 			theme.SuccessIconStyle.Render("✓"),

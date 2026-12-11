@@ -381,3 +381,26 @@ func TestAmendFlowMultilineEditWrittenVerbatim(t *testing.T) {
 		t.Errorf("提交消息 = %q, want %q", got, edited)
 	}
 }
+
+// TestIsCommitPushed 已推送的父提交必须能被识别:HEAD 未推送不代表历史未推送,
+// 折叠进已推送的旧提交同样要改写远程历史
+func TestIsCommitPushed(t *testing.T) {
+	tempDir := setupTwoBranchRepo(t)
+	createBareRemote(t, tempDir)
+	testutil.RunGitCommand(t, tempDir, "push", "-q", "origin", "main")
+
+	baseHash, err := execOutput(t, tempDir, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatalf("rev-parse HEAD: %v", err)
+	}
+
+	writeFile(t, tempDir, "f.txt", "local only\n")
+	testutil.RunGitCommand(t, tempDir, "commit", "-q", "-am", "local only")
+
+	if isHeadPushed() {
+		t.Fatal("未推送的 HEAD 应为 false")
+	}
+	if !isCommitPushed(baseHash) {
+		t.Error("已推送的父提交应为 true")
+	}
+}

@@ -2,6 +2,7 @@ package gitcmd
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -103,7 +104,7 @@ func handleInProgressRebase() error {
 
 	// continue/skip 后仍处于变基状态(新的冲突):进入冲突解决闭环
 	if isRebaseInProgress() {
-		return handleRebaseConflict()
+		return swallowRebaseAbort(handleRebaseConflict())
 	}
 	logs.Info(i18n.T("rebase.success.message"))
 	return nil
@@ -131,7 +132,7 @@ func handleStandardRebase() error {
 	if err != nil {
 		// 冲突:进入冲突解决闭环(不再直接退出)
 		if isRebaseInProgress() {
-			return handleRebaseConflict()
+			return swallowRebaseAbort(handleRebaseConflict())
 		}
 		return handleRebaseError(output, err)
 	}
@@ -182,13 +183,11 @@ var runGitCommand = func(args, env []string) error {
 }
 
 // rebaseArgs 构造交互式变基的 git 参数(不含 "git" 自身)。
-// injectedMessage 为 true(本工具注入提交信息)时必须关闭默认的
-// commit.cleanup=strip:它会删掉以 # 开头的行(Issue 号、模板说明)并压缩空行,
-// 与「合并消息保留全部原文」冲突,主题被删空时还会直接提交失败。
-func rebaseArgs(baseCommit string, injectedMessage bool) []string {
-	args := make([]string, 0, 5)
-	if injectedMessage {
-		args = append(args, "-c", "commit.cleanup=verbatim")
+// configs 逐个展开为前置的 -c key=value。
+func rebaseArgs(baseCommit string, configs ...string) []string {
+	args := make([]string, 0, 2*len(configs)+4)
+	for _, cfg := range configs {
+		args = append(args, "-c", cfg)
 	}
 	args = append(args, "rebase", "-i")
 	if baseCommit == "--root" {
@@ -197,46 +196,79 @@ func rebaseArgs(baseCommit string, injectedMessage bool) []string {
 	return append(args, baseCommit)
 }
 
+// rebaseConfigs 按模式决定前置 -c 配置:
+//   - 注入提交信息(squash)必须关闭默认的 commit.cleanup=strip:它会删掉以 # 开头的行
+//     (Issue 号、模板说明)并压缩空行,主题被删空时还会直接提交失败;
+//   - fixup 不改信息,同样注入 verbatim 与 squash 对称;并关闭 rebase.autoSquash:
+//     用户开启该配置时 git 会在我们的序列编辑器运行前把已有的 fixup!/squash! 提交
+//     自动重排,计划会与用户选择不一致。
+func rebaseConfigs(mode string, injectedMessage bool) []string {
+	if mode == "fixup" {
+		return []string{"commit.cleanup=verbatim", "rebase.autoSquash=false"}
+	}
+	if injectedMessage {
+		return []string{"commit.cleanup=verbatim"}
+	}
+	return nil
+}
+
+// RunInternalRebase 交互式变基入口:squash/drop 通过 mode+targets(+message) 驱动
+// 隐藏子命令 _internal_rebase_editor 重写变基计划。
 func RunInternalRebase(baseCommit, mode string, targets []string, newMessage string) error {
+	return runInternalRebase(baseCommit, RebaseEditorConfig{
+		Mode:    mode,
+		Targets: targets,
+		Message: newMessage,
+	})
+}
+
+// runFixupRebase 把源提交折叠进目标提交:目标提交信息不变,源提交换为 fixup 行。
+func runFixupRebase(baseCommit, target string, sources []string) error {
+	return runInternalRebase(baseCommit, RebaseEditorConfig{
+		Mode:    "fixup",
+		Targets: []string{target},
+		Sources: sources,
+	})
+}
+
+func runInternalRebase(baseCommit string, cfg RebaseEditorConfig) error {
 	executable, err := executablePath()
 	if err != nil {
 		return fmt.Errorf("failed to get executable path: %w", err)
 	}
 
 	// 通过环境变量传入配置(JSON)
-	configData := map[string]any{
-		"mode":    mode,
-		"targets": targets,
-		"message": newMessage,
+	configBytes, err := json.Marshal(cfg)
+	if err != nil {
+		return fmt.Errorf("failed to marshal rebase config: %w", err)
 	}
-	configBytes, _ := json.Marshal(configData)
 
 	env := append(os.Environ(),
 		fmt.Sprintf("GIT_SEQUENCE_EDITOR=%s _internal_rebase_editor", QuoteForEditorEnv(executable)),
 		fmt.Sprintf("EASYGIT_REBASE_CONFIG=%s", string(configBytes)),
 	)
 
-	injectedMessage := mode == "squash" && newMessage != ""
+	injectedMessage := cfg.Mode == "squash" && cfg.Message != ""
 
 	if injectedMessage {
 		// 提交信息经环境变量交给隐藏子命令写入消息文件:
 		// 不生成临时脚本、不经 shell 解释,多行正文不会被折叠
 		env = append(env,
 			fmt.Sprintf("GIT_EDITOR=%s _internal_commit_message_editor", QuoteForEditorEnv(executable)),
-			"EASYGIT_COMMIT_MESSAGE="+newMessage,
+			"EASYGIT_COMMIT_MESSAGE="+cfg.Message,
 		)
-	} else if mode == "drop" {
-		// drop 不需要编辑器;注入 true 跳过,防止 git 打开默认编辑器
+	} else if cfg.Mode == "drop" || cfg.Mode == "fixup" {
+		// drop/fixup 不需要编辑器;注入 true 跳过,防止 git 打开默认编辑器
 		env = append(env, "GIT_EDITOR=true")
 	}
 
-	args := rebaseArgs(baseCommit, injectedMessage)
+	args := rebaseArgs(baseCommit, rebaseConfigs(cfg.Mode, injectedMessage)...)
 
 	logs.Info(i18n.T("rebase.starting"))
 
 	err = runGitCommand(args, env)
 	if err != nil {
-		// 冲突:进入冲突解决闭环(squash/drop 共用)
+		// 冲突:进入冲突解决闭环(squash/drop/fixup 共用)
 		if isRebaseInProgress() {
 			return handleRebaseConflict()
 		}
@@ -251,7 +283,7 @@ func handleRebaseError(output string, err error) error {
 	outputStr := strings.TrimSpace(output)
 
 	if strings.Contains(outputStr, "CONFLICT") && isRebaseInProgress() {
-		return handleRebaseConflict()
+		return swallowRebaseAbort(handleRebaseConflict())
 	}
 
 	logs.Error(i18n.T("rebase.failed") + ": " + outputStr)
@@ -261,9 +293,25 @@ func handleRebaseError(output string, err error) error {
 // ─── 冲突解决闭环(通用实现见 conflict.go) ──────────────────────────────────
 
 // handleRebaseConflict 变基冲突解决闭环:委托通用闭环(rebase 配置)。
-// 兼容保留原签名,既有调用点与测试不变。
+// 用户主动中止时返回 errConflictAborted,调用方据此不再报成功
+// (中止意味着历史已回滚,不能提示「折叠/合并成功」)。
 func handleRebaseConflict() error {
-	_, err := runConflictResolution(rebaseConflictOps)
+	aborted, err := runConflictResolution(rebaseConflictOps)
+	if err != nil {
+		return err
+	}
+	if aborted {
+		return errConflictAborted
+	}
+	return nil
+}
+
+// swallowRebaseAbort 用户主动中止变基不是错误:操作已回滚、已有本地化提示,
+// 面向用户的入口命令据此正常退出。
+func swallowRebaseAbort(err error) error {
+	if errors.Is(err, errConflictAborted) {
+		return nil
+	}
 	return err
 }
 

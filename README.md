@@ -198,6 +198,10 @@ easyGit reset  # or: easyGit rs
 # Squash contiguous commits into one (message keeps all original text, editable multi-line)
 easyGit squash  # or: easyGit sq
 
+# Fixup: fold commits (any position, non-contiguous allowed) or selected uncommitted
+# changes into a chosen commit; the target keeps its own message
+easyGit fixup  # or: easyGit fx
+
 # Drop/Delete specific commits
 easyGit drop  # or: easyGit d
 
@@ -256,6 +260,7 @@ Priority: `--theme` flag > config center setting > auto-detect.
 | `clean`       | `cl`  | Discard changes & remove untracked files| Selective cleanup with full preview      |
 | `worktree`    | `wk`  | Manage git worktrees (add/remove/list)  | Parallel work on multiple branches       |
 | `squash`      | `sq`  | Squash contiguous commits (keeps all original text) | Clean up local commit history (visual)   |
+| `fixup`       | `fx`  | Fold commits (any position) or uncommitted changes into a chosen commit, keeping its message | Consolidate stray commits / WIP into the right commit |
 | `drop`        | `d`   | Delete specific commits                 | Remove unwanted commits from history     |
 
 ### Configuration & Utilities

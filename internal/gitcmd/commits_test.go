@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/KevinYouu/easyGit/internal/testutil"
 )
 
 // setupTestRepo 在临时目录初始化真实 git 仓库,返回仓库路径。
@@ -113,5 +115,47 @@ func TestGetRecentCommits(t *testing.T) {
 		if opt.Value != hashes[i] {
 			t.Errorf("option %d value %q != hash %q", i, opt.Value, hashes[i])
 		}
+	}
+}
+
+// TestHasMergeCommit 合并提交必须被识别:默认 rebase -i 计划会扁平化合并提交,
+// 选中它无法重写计划
+func TestHasMergeCommit(t *testing.T) {
+	dir := setupTwoBranchRepo(t)
+
+	// other 分支上的普通提交
+	testutil.RunGitCommand(t, dir, "checkout", "other")
+	writeFile(t, dir, "g.txt", "other\n")
+	testutil.RunGitCommand(t, dir, "add", ".")
+	testutil.RunGitCommand(t, dir, "commit", "-m", "other change")
+	testutil.RunGitCommand(t, dir, "checkout", "main")
+	writeFile(t, dir, "h.txt", "main\n")
+	testutil.RunGitCommand(t, dir, "add", ".")
+	testutil.RunGitCommand(t, dir, "commit", "-m", "main change")
+	testutil.RunGitCommand(t, dir, "merge", "--no-ff", "-m", "merge other", "other")
+
+	mergeHash, err := execOutput(t, dir, "rev-parse", "--short", "HEAD")
+	if err != nil {
+		t.Fatalf("rev-parse HEAD: %v", err)
+	}
+	plainHash, err := execOutput(t, dir, "rev-parse", "--short", "HEAD~1")
+	if err != nil {
+		t.Fatalf("rev-parse HEAD~1: %v", err)
+	}
+
+	got, err := hasMergeCommit([]string{plainHash})
+	if err != nil {
+		t.Fatalf("hasMergeCommit() error = %v", err)
+	}
+	if got != "" {
+		t.Errorf("普通提交被误判为合并提交: %s", got)
+	}
+
+	got, err = hasMergeCommit([]string{plainHash, mergeHash})
+	if err != nil {
+		t.Fatalf("hasMergeCommit() error = %v", err)
+	}
+	if got != mergeHash {
+		t.Errorf("hasMergeCommit() = %q, want %q", got, mergeHash)
 	}
 }

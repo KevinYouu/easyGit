@@ -57,3 +57,84 @@ func TestHasPendingChanges(t *testing.T) {
 	testutil.RunGitCommand(t, filepath.Join(dir, "sm"), "commit", "-q", "-am", "next")
 	expect(true, "子模块指针移动")
 }
+
+// TestParsePorcelainZ -z 输出解析:含空格/中文路径不被截断,R/C 记录的来源路径
+// 被正确消费(目标路径在前),索引与工作区一致的记录标记为 IndexOnly
+func TestParsePorcelainZ(t *testing.T) {
+	output := " M file with space.txt\x00" +
+		"?? new dir/未跟踪.txt\x00" +
+		"R  new name.txt\x00old name.txt\x00" +
+		"D  deleted.txt\x00" +
+		"M  staged only.txt\x00" +
+		"MM both.txt\x00"
+
+	files := parsePorcelainZ(output)
+	if len(files) != 6 {
+		t.Fatalf("files = %+v, want 6 records", files)
+	}
+	if files[0].Status != "M" || files[0].Path != "file with space.txt" || files[0].IndexOnly {
+		t.Errorf("files[0] = %+v", files[0])
+	}
+	if files[1].Status != "??" || files[1].Path != "new dir/未跟踪.txt" || files[1].IndexOnly {
+		t.Errorf("files[1] = %+v", files[1])
+	}
+	if files[2].Status != "R" || files[2].Path != "new name.txt" || !files[2].IndexOnly {
+		t.Errorf("files[2] = %+v", files[2])
+	}
+	if files[3].Status != "D" || files[3].Path != "deleted.txt" || !files[3].IndexOnly {
+		t.Errorf("files[3] = %+v", files[3])
+	}
+	if files[4].Path != "staged only.txt" || !files[4].IndexOnly {
+		t.Errorf("files[4] = %+v", files[4])
+	}
+	if files[5].Status != "MM" || files[5].IndexOnly {
+		t.Errorf("files[5] = %+v", files[5])
+	}
+}
+
+// TestGetFileStatusesKeepsSpacedPath 含空格路径与重命名记录必须完整保留,
+// 否则 git add 会因路径被截断而失败
+func TestGetFileStatusesKeepsSpacedPath(t *testing.T) {
+	dir, restore := chdirTempRepo(t)
+	defer restore()
+
+	writeFile(t, dir, "file with space.txt", "content\n")
+	testutil.RunGitCommand(t, dir, "add", ".")
+	testutil.RunGitCommand(t, dir, "commit", "-q", "-m", "base")
+
+	files, err := getFileStatuses()
+	if err != nil || len(files) != 0 {
+		t.Fatalf("clean worktree = %+v, err = %v", files, err)
+	}
+
+	writeFile(t, dir, "file with space.txt", "changed\n")
+	files, err = getFileStatuses()
+	if err != nil {
+		t.Fatalf("getFileStatuses() error = %v", err)
+	}
+	if len(files) != 1 || files[0].Path != "file with space.txt" {
+		t.Fatalf("files = %+v, want [file with space.txt]", files)
+	}
+
+	testutil.RunGitCommand(t, dir, "mv", "file with space.txt", "renamed file.txt")
+	files, err = getFileStatuses()
+	if err != nil {
+		t.Fatalf("getFileStatuses() error = %v", err)
+	}
+	// 重命名已在索引、工作区另有改动:目标路径完整保留,仍需 git add 内容
+	if len(files) != 1 || files[0].Path != "renamed file.txt" || files[0].IndexOnly {
+		t.Errorf("重命名记录 = %+v, want path=renamed file.txt 且 IndexOnly=false", files)
+	}
+
+	// 纯索引重命名(工作区与索引一致):不能再 git add 旧路径
+	testutil.RunGitCommand(t, dir, "add", "--", "renamed file.txt")
+	testutil.RunGitCommand(t, dir, "commit", "-q", "-m", "rename")
+	testutil.RunGitCommand(t, dir, "mv", "renamed file.txt", "pure rename.txt")
+	files, err = getFileStatuses()
+	if err != nil {
+		t.Fatalf("getFileStatuses() error = %v", err)
+	}
+	if len(files) != 1 || files[0].Path != "pure rename.txt" || !files[0].IndexOnly {
+		t.Errorf("纯索引重命名 = %+v, want path=pure rename.txt 且 IndexOnly", files)
+	}
+}

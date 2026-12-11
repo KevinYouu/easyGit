@@ -1,6 +1,7 @@
 package gitcmd
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -207,8 +208,8 @@ func TestHandleRebaseConflictAbort(t *testing.T) {
 	})()
 
 	err := handleRebaseConflict()
-	if err != nil {
-		t.Fatalf("handleRebaseConflict() error = %v", err)
+	if !errors.Is(err, errConflictAborted) {
+		t.Fatalf("主动中止应返回 errConflictAborted, got %v", err)
 	}
 	if isRebaseInProgress() {
 		t.Error("rebase should be aborted")

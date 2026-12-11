@@ -1,6 +1,7 @@
 package gitcmd
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -78,6 +79,10 @@ func Squash() error {
 	}
 
 	err = RunInternalRebase(parentHash, "squash", selectedHashes, newMessage)
+	// 中止提示由冲突闭环打印(conflict.go),这里不再重复
+	if errors.Is(err, errConflictAborted) {
+		return nil
+	}
 	if err == nil {
 		fmt.Printf("\n%s %s\n",
 			theme.SuccessIconStyle.Render("✓"),

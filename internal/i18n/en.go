@@ -29,6 +29,9 @@ var enTranslations = map[string]string{
 	// Squash command
 	"squash.short": "Squash multiple commits into one",
 
+	// Fixup command
+	"fixup.short": "Fold commits or uncommitted changes into a chosen commit",
+
 	// Tag commands
 	"tag.short":        "Manage git tags",
 	"tag.delete.short": "Delete git tags",
@@ -148,11 +151,6 @@ var enTranslations = map[string]string{
 	"amend.executing":             "Amending last commit...",
 	"amend.message.success":       "Commit message rewritten",
 	"amend.append.success":        "Changes appended into the last commit",
-	"amend.force.confirm":         "Force push the amended commit to %s (force-with-lease)?",
-	"amend.force.loading":         "Force pushing to %s...",
-	"amend.force.success":         "Amended commit pushed to %s",
-	"amend.force.skipped":         "Force push skipped: remote still has the original commit. Sync manually when ready.",
-	"amend.force.no.upstream":     "Current branch has no upstream; skip auto force push.",
 	"amend.staged.extras.warning": "%d additional staged file(s) are NOT selected above and will be included in the amended commit:",
 
 	// Undo (reflog)
@@ -448,6 +446,49 @@ var enTranslations = map[string]string{
 	"squash.error.git.reset":  "Error executing git reset:",
 	"squash.error.git.commit": "Error executing git commit:",
 
+	// Fixup command
+	"fixup.title":                 "Git Fixup",
+	"fixup.mode.title":            "What should be folded into the target commit?",
+	"fixup.mode.commits":          "Existing commits",
+	"fixup.mode.commits.desc":     "Fold selected commits (any position) into one target commit",
+	"fixup.mode.changes":          "Uncommitted changes",
+	"fixup.mode.changes.desc":     "Fold selected worktree files into one target commit",
+	"fixup.select.target":         "Fold into which commit (its message is kept)?",
+	"fixup.select.sources":        "Select commits to fold into the target (may be non-contiguous)",
+	"fixup.select.files":          "Select files to fold into the target commit",
+	"fixup.reorder.warning":       "%d selected commit(s) must be moved behind %s. Intermediate commits may conflict. Continue?",
+	"fixup.confirm":               "Fold %d file change(s) into %s? Intermediate commits may conflict and the remaining changes are stashed temporarily.",
+	"fixup.pushed.warning":        "The affected commits are already pushed. This rewrites history and needs a force push to overwrite the remote. Continue?",
+	"fixup.not.enough.commits":    "Not enough commits: nothing to fold into.",
+	"fixup.no.sources":            "No commits selected to fold.",
+	"fixup.no.changes":            "No local changes to fold.",
+	"fixup.cancelled":             "Fixup cancelled.",
+	"fixup.dirty.worktree":        "The worktree has uncommitted changes. Stash or commit them first (or use the uncommitted-changes mode).",
+	"fixup.merge.commit":          "Commit %s is a merge commit and cannot be folded (rebase flattens merge commits).",
+	"fixup.merge.range.warning":   "The affected range contains merge commits: rebasing will flatten them into a linear history. Continue?",
+	"fixup.add.loading":           "Staging selected files...",
+	"fixup.add.success":           "Selected files staged",
+	"fixup.commit.loading":        "Creating temporary fixup commit...",
+	"fixup.commit.success":        "Temporary fixup commit created",
+	"fixup.commit.failed":         "Failed to create the fixup commit",
+	"fixup.stash.loading":         "Stashing remaining changes...",
+	"fixup.stash.success":         "Remaining changes stashed",
+	"fixup.stash.failed":          "Failed to stash the remaining changes; the temporary commit was rolled back",
+	"fixup.stash.kept":            "Remaining changes are kept in %s: run 'git stash pop' after finishing or aborting the rebase",
+	"fixup.rollback.loading":      "Rolling back the temporary commit...",
+	"fixup.rollback.success":      "Temporary commit rolled back",
+	"fixup.unstage.loading":       "Restoring the original staging state...",
+	"fixup.unstage.success":       "Original staging state restored",
+	"fixup.staged.extras.warning": "%d additional staged file(s) are NOT selected above and will be folded into the target commit:",
+	"fixup.success":               "Changes folded into the target commit!",
+
+	// History rewrite (shared by amend / fixup)
+	"history.force.confirm":     "Force push the rewritten commit to %s (force-with-lease)?",
+	"history.force.loading":     "Force pushing to %s...",
+	"history.force.success":     "Rewritten commit pushed to %s",
+	"history.force.skipped":     "Force push skipped: remote still has the original commit. Sync manually when ready.",
+	"history.force.no.upstream": "Current branch has no upstream; skip auto force push.",
+
 	// Tag operations
 	"tag.input.name":       "Enter tag name:",
 	"tag.input.message":    "Enter tag message (optional):",
@@ -538,6 +579,7 @@ var enTranslations = map[string]string{
 	"internal.editor.read.failed":    "failed to read file",
 	"internal.editor.write.failed":   "failed to write file",
 	"internal.editor.config.invalid": "failed to parse rebase config",
+	"internal.editor.rewrite.failed": "failed to rewrite rebase plan",
 
 	// Success messages
 	"success.operation.complete": "All operations completed successfully!",

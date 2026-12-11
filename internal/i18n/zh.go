@@ -29,6 +29,9 @@ var zhTranslations = map[string]string{
 	// Squash command
 	"squash.short": "将多个提交合并为一个",
 
+	// Fixup command
+	"fixup.short": "把提交或未提交改动折叠进指定提交",
+
 	// Tag commands
 	"tag.short":        "管理 git 标签",
 	"tag.delete.short": "删除 git 标签",
@@ -148,11 +151,6 @@ var zhTranslations = map[string]string{
 	"amend.executing":             "正在修改上次提交...",
 	"amend.message.success":       "提交消息已改写",
 	"amend.append.success":        "改动已并入上次提交",
-	"amend.force.confirm":         "将修改后的提交强制推送到 %s(force-with-lease)吗?",
-	"amend.force.loading":         "正在强制推送到 %s...",
-	"amend.force.success":         "已覆盖推送到 %s",
-	"amend.force.skipped":         "已跳过强推:远程仍为原提交,请稍后手动同步。",
-	"amend.force.no.upstream":     "当前分支未设上游,跳过自动强推。",
 	"amend.staged.extras.warning": "暂存区还有 %d 个未勾选的已暂存文件,将被一并并入上次提交:",
 
 	// Undo (reflog)
@@ -448,6 +446,49 @@ var zhTranslations = map[string]string{
 	"squash.error.git.reset":  "执行 git reset 出错：",
 	"squash.error.git.commit": "执行 git commit 出错：",
 
+	// Fixup command
+	"fixup.title":                 "Git Fixup",
+	"fixup.mode.title":            "要把什么折叠进目标提交？",
+	"fixup.mode.commits":          "已有提交",
+	"fixup.mode.commits.desc":     "把所选提交(任意位置)折叠进一个目标提交",
+	"fixup.mode.changes":          "未提交的改动",
+	"fixup.mode.changes.desc":     "把所选工作区文件折叠进一个目标提交",
+	"fixup.select.target":         "折叠到哪个提交(保留其提交信息)",
+	"fixup.select.sources":        "选择要折叠进目标的提交(可不连续)",
+	"fixup.select.files":          "选择要折叠进目标提交的文件",
+	"fixup.reorder.warning":       "所选 %d 个提交需要移动到 %s 之后，中间提交可能产生冲突。继续？",
+	"fixup.confirm":               "把 %d 个文件改动折叠进 %s？中间提交可能产生冲突，其余改动会临时 stash。",
+	"fixup.pushed.warning":        "受影响区间已推送到远程。改写历史后需要强制推送才能覆盖远程。继续？",
+	"fixup.not.enough.commits":    "提交数量不足，没有可折叠的内容。",
+	"fixup.no.sources":            "未选择要折叠的提交。",
+	"fixup.no.changes":            "没有可折叠的本地改动。",
+	"fixup.cancelled":             "已取消 fixup。",
+	"fixup.dirty.worktree":        "工作区有未提交的改动。请先 stash 或提交(或使用「未提交的改动」模式)。",
+	"fixup.merge.commit":          "提交 %s 是合并提交，无法折叠(变基会扁平化合并提交)。",
+	"fixup.merge.range.warning":   "受影响区间包含合并提交：变基会把它们压平为线性历史。继续？",
+	"fixup.add.loading":           "正在暂存所选文件...",
+	"fixup.add.success":           "所选文件已暂存",
+	"fixup.commit.loading":        "正在创建临时 fixup 提交...",
+	"fixup.commit.success":        "临时 fixup 提交已创建",
+	"fixup.commit.failed":         "创建 fixup 提交失败",
+	"fixup.stash.loading":         "正在暂存其余改动...",
+	"fixup.stash.success":         "其余改动已 stash",
+	"fixup.stash.failed":          "暂存其余改动失败，已回滚临时提交",
+	"fixup.stash.kept":            "其余改动保留在 %s：完成或中止变基后执行 'git stash pop'",
+	"fixup.rollback.loading":      "正在回滚临时提交...",
+	"fixup.rollback.success":      "临时提交已回滚",
+	"fixup.unstage.loading":       "正在恢复原来的暂存状态...",
+	"fixup.unstage.success":       "已恢复原来的暂存状态",
+	"fixup.staged.extras.warning": "暂存区还有 %d 个未勾选的已暂存文件，将被一并折叠进目标提交：",
+	"fixup.success":               "改动已折叠进目标提交！",
+
+	// History rewrite (shared by amend / fixup)
+	"history.force.confirm":     "将改写后的提交强制推送到 %s(force-with-lease)吗？",
+	"history.force.loading":     "正在强制推送到 %s...",
+	"history.force.success":     "已覆盖推送到 %s",
+	"history.force.skipped":     "已跳过强推：远程仍为原提交，请稍后手动同步。",
+	"history.force.no.upstream": "当前分支未设上游，跳过自动强推。",
+
 	// Tag operations
 	"tag.input.name":       "输入标签名称：",
 	"tag.input.message":    "输入标签信息（可选）：",
@@ -538,6 +579,7 @@ var zhTranslations = map[string]string{
 	"internal.editor.read.failed":    "读取文件失败",
 	"internal.editor.write.failed":   "写入文件失败",
 	"internal.editor.config.invalid": "变基配置解析失败",
+	"internal.editor.rewrite.failed": "变基计划重写失败",
 
 	// Success messages
 	"success.operation.complete": "所有操作成功完成！",

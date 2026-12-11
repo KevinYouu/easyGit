@@ -154,3 +154,38 @@ func osWriteFileHelper(t *testing.T, dir, name, content string) {
 	t.Helper()
 	writeFile(t, dir, name, content)
 }
+
+// TestAmendFlowStagedDeletion 勾选已暂存的删除:旧路径已不存在,
+// 不能再 git add(否则整批 pathspec 失败),改动由索引直接并入上次提交
+func TestAmendFlowStagedDeletion(t *testing.T) {
+	tempDir := setupTwoBranchRepo(t)
+	writeFile(t, tempDir, "gone.txt", "to be removed\n")
+	testutilRunGit(t, tempDir, "add", "gone.txt")
+	testutilRunGit(t, tempDir, "commit", "-m", "add gone")
+	// 再提交一次,避免把删除并入「创建该文件」的提交(那样提交会变空)
+	writeFile(t, tempDir, "f.txt", "later\n")
+	testutilRunGit(t, tempDir, "commit", "-qam", "later")
+	testutilRunGit(t, tempDir, "rm", "-q", "gone.txt")
+
+	restoreMenu := stubMenu(t, &amendActionMenu, "files")
+	defer restoreMenu()
+
+	oldSelect := amendFilesSelect
+	amendFilesSelect = func(options []config.Option) ([]string, error) {
+		return []string{"gone.txt"}, nil
+	}
+	defer func() { amendFilesSelect = oldSelect }()
+
+	oldConfirm := amendConfirm
+	amendConfirm = func(string) bool { return true }
+	defer func() { amendConfirm = oldConfirm }()
+
+	if err := Amend(); err != nil {
+		t.Fatalf("Amend() error = %v", err)
+	}
+
+	out, _ := execOutput(t, tempDir, "ls-tree", "--name-only", "HEAD")
+	if strings.Contains(out, "gone.txt") {
+		t.Errorf("暂存的删除应并入上次提交:\n%s", out)
+	}
+}

@@ -126,6 +126,50 @@ func lookupCommitBody(bodies map[string]string, hash string) (string, bool) {
 	return "", false
 }
 
+// getCommitParents 单次读取多条提交的父提交(用于识别合并提交):
+// 记录以 NUL 分隔、完整哈希与父列表以 0x1f 分隔,与 GetCommitMessageBodies 同口径。
+func getCommitParents(hashes []string) (map[string][]string, error) {
+	if len(hashes) == 0 {
+		return nil, nil
+	}
+
+	args := append([]string{"show", "-s", "-z", "--format=%H%x1f%P"}, hashes...)
+	output, err := exec.Command("git", args...).Output()
+	if err != nil {
+		return nil, fmt.Errorf("%s %w", i18n.T("error.git.log"), err)
+	}
+
+	parents := make(map[string][]string, len(hashes))
+	for record := range strings.SplitSeq(string(output), "\x00") {
+		fullHash, list, ok := strings.Cut(record, "\x1f")
+		if ok {
+			parents[fullHash] = strings.Fields(list)
+		}
+	}
+	return parents, nil
+}
+
+// hasMergeCommit 返回首个合并提交的哈希(无则空串)。
+// 合并提交不会出现在默认的 rebase -i 计划里(会被扁平化),
+// 选中它就无法重写计划,必须提前拒绝。
+func hasMergeCommit(hashes []string) (string, error) {
+	parents, err := getCommitParents(hashes)
+	if err != nil {
+		return "", err
+	}
+	for _, hash := range hashes {
+		for fullHash, list := range parents {
+			if fullHash == hash || strings.HasPrefix(fullHash, hash) {
+				if len(list) > 1 {
+					return hash, nil
+				}
+				break
+			}
+		}
+	}
+	return "", nil
+}
+
 // GetRecentCommits 获取最近 50 条提交,返回选项与哈希列表
 // (squash/drop 使用,保持既有签名)。
 func GetRecentCommits() ([]config.Option, []string, error) {

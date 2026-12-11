@@ -4,14 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 
+	"github.com/KevinYouu/easyGit/internal/gitcmd"
 	"github.com/KevinYouu/easyGit/internal/i18n"
 	"github.com/spf13/cobra"
 )
 
 func InternalRebaseEditorCommand() *cobra.Command {
-	cmd := &cobra.Command{
+	return &cobra.Command{
 		Use:    "_internal_rebase_editor <file>",
 		Short:  "Internal command used as GIT_SEQUENCE_EDITOR",
 		Hidden: true,
@@ -20,97 +20,52 @@ func InternalRebaseEditorCommand() *cobra.Command {
 				fmt.Fprintln(os.Stderr, i18n.T("internal.editor.file.missing"))
 				os.Exit(1)
 			}
-
-			filePath := args[0]
-			content, err := os.ReadFile(filePath)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "%s: %v\n", i18n.T("internal.editor.read.failed"), err)
-				os.Exit(1)
-			}
-
-			configStr := os.Getenv("EASYGIT_REBASE_CONFIG")
-			if configStr == "" {
-				// No config, just pass through (shouldn't happen in our new flow)
-				os.Exit(0)
-			}
-
-			var config map[string]any
-			err = json.Unmarshal([]byte(configStr), &config)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "%s: %v\n", i18n.T("internal.editor.config.invalid"), err)
-				os.Exit(1)
-			}
-
-			mode := config["mode"].(string)
-			targetsIf := config["targets"].([]any)
-			targets := make([]string, len(targetsIf))
-			for i, v := range targetsIf {
-				targets[i] = v.(string)
-			}
-			newMessage := config["message"].(string)
-
-			lines := strings.Split(string(content), "\n")
-			var newLines []string
-
-			// Helper to check if a hash is in the target list
-			isTarget := func(hash string) bool {
-				for _, t := range targets {
-					if strings.HasPrefix(t, hash) {
-						return true
-					}
-				}
-				return false
-			}
-
-			if mode == "drop" {
-				for _, line := range lines {
-					if strings.HasPrefix(line, "pick ") {
-						parts := strings.SplitN(line, " ", 3)
-						if len(parts) >= 2 {
-							hash := parts[1]
-							if isTarget(hash) {
-								// Drop it by not adding it to newLines
-								continue
-							}
-						}
-					}
-					newLines = append(newLines, line)
-				}
-			} else if mode == "squash" {
-				firstTargetSeen := false
-				for _, line := range lines {
-					if strings.HasPrefix(line, "pick ") {
-						parts := strings.SplitN(line, " ", 3)
-						if len(parts) >= 2 {
-							hash := parts[1]
-							if isTarget(hash) {
-								if !firstTargetSeen {
-									// First target: change to reword to apply the new message
-									firstTargetSeen = true
-									if newMessage != "" {
-										newLines = append(newLines, "reword "+hash+" "+parts[2])
-									} else {
-										newLines = append(newLines, line) // keep pick if no new message
-									}
-								} else {
-									// Subsequent targets: change to fixup to melt into previous without keeping its message
-									newLines = append(newLines, "fixup "+hash+" "+parts[2])
-								}
-								continue
-							}
-						}
-					}
-					newLines = append(newLines, line)
-				}
-			}
-
-			newContent := strings.Join(newLines, "\n")
-			err = os.WriteFile(filePath, []byte(newContent), 0644)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "%s: %v\n", i18n.T("internal.editor.write.failed"), err)
+			if err := rewriteRebaseTodo(args[0]); err != nil {
+				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
 		},
 	}
-	return cmd
+}
+
+// rewriteRebaseTodo 按 EASYGIT_REBASE_CONFIG 重写 git 传入的变基计划文件。
+// 任何失败都不写文件并返回错误:git 随即中止变基,历史零改动。
+func rewriteRebaseTodo(path string) error {
+	configStr := os.Getenv("EASYGIT_REBASE_CONFIG")
+	if configStr == "" {
+		return nil
+	}
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("internal.editor.read.failed"), err)
+	}
+
+	var cfg gitcmd.RebaseEditorConfig
+	if err := json.Unmarshal([]byte(configStr), &cfg); err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("internal.editor.config.invalid"), err)
+	}
+
+	var rewritten string
+	switch cfg.Mode {
+	case "fixup":
+		if len(cfg.Targets) == 0 {
+			return fmt.Errorf("%s: %w", i18n.T("internal.editor.config.invalid"), gitcmd.ErrTodoInvalidSelection)
+		}
+		rewritten, err = gitcmd.RewriteFixupTodo(string(content), cfg.Targets[0], cfg.Sources)
+	case "squash":
+		rewritten, err = gitcmd.RewriteSquashTodo(string(content), cfg.Targets, cfg.Message)
+	case "drop":
+		rewritten, err = gitcmd.RewriteDropTodo(string(content), cfg.Targets)
+	default:
+		return fmt.Errorf("%s: %s", i18n.T("internal.editor.config.invalid"), cfg.Mode)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("internal.editor.rewrite.failed"), err)
+	}
+
+	if err := os.WriteFile(path, []byte(rewritten), 0o644); err != nil {
+		return fmt.Errorf("%s: %w", i18n.T("internal.editor.write.failed"), err)
+	}
+	return nil
 }

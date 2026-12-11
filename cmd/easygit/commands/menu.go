@@ -39,6 +39,7 @@ var menuItems = []menuItem{
 	{key: "reset", label: "reset (rs)", descKey: "reset.short", run: func() error { return gitcmd.Reset() }},
 	{key: "squash", label: "squash (sq)", descKey: "squash.short", run: func() error { return gitcmd.Squash() }},
 	{key: "drop", label: "drop (d)", descKey: "drop.short", run: func() error { return gitcmd.Drop() }},
+	{key: "fixup", label: "fixup (fx)", descKey: "fixup.short", run: func() error { return gitcmd.Fixup() }},
 	{key: "tag-create", label: "tag-create (tc)", descKey: "tag.short", run: func() error { return gitcmd.CreateAndPushTag() }},
 	{key: "tag-delete", label: "tag-delete (td)", descKey: "tag.delete.short", run: func() error { return gitcmd.DeleteAndPushTag() }},
 	{key: "branch-delete", label: "branch-delete (bd)", descKey: "branch.delete.short", run: func() error { return gitcmd.DeleteBranch() }},

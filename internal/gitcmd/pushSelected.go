@@ -53,6 +53,9 @@ func PushSelected() error {
 		logs.Error(i18n.T("push.selected.no.selection"))
 		return nil
 	}
+	// 已在暂存区的记录(暂存的修改/重命名/删除)由索引直接带入提交,
+	// git add 旧路径会 pathspec 失败
+	stagePaths := selectedFilePaths(fileStatus, data)
 
 	options, err := config.GetOptions()
 	if err != nil {
@@ -79,22 +82,23 @@ func PushSelected() error {
 		logs.Info(i18n.T("push.no.remote.commit.only"))
 	}
 
-	allCommands := []command.CommandInfo{
-		{
+	var allCommands []command.CommandInfo
+	if len(stagePaths) > 0 {
+		allCommands = append(allCommands, command.CommandInfo{
 			Command:     "git",
-			Args:        append([]string{"add"}, data...),
+			Args:        append([]string{"add", "--"}, stagePaths...),
 			Description: i18n.T("git.add.selected.description"),
 			LoadingMsg:  i18n.T("git.add.selected.loading"),
 			SuccessMsg:  i18n.T("git.add.selected.success"),
-		},
-		{
-			Command:     "git",
-			Args:        []string{"commit", "-m", commitMessage},
-			Description: i18n.T("git.commit.description"),
-			LoadingMsg:  i18n.T("git.commit.loading"),
-			SuccessMsg:  i18n.T("git.commit.success"),
-		},
+		})
 	}
+	allCommands = append(allCommands, command.CommandInfo{
+		Command:     "git",
+		Args:        []string{"commit", "-m", commitMessage},
+		Description: i18n.T("git.commit.description"),
+		LoadingMsg:  i18n.T("git.commit.loading"),
+		SuccessMsg:  i18n.T("git.commit.success"),
+	})
 
 	if hasRemote {
 		currentBranch, err := GetCurrentBranch()

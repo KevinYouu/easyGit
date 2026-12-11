@@ -60,15 +60,20 @@ func getHeadMessage() (string, error) {
 	return trimBlankEdgeLines(strings.ReplaceAll(string(output), "\r\n", "\n")), nil
 }
 
-// isHeadPushed 判断 HEAD 提交是否已存在于任何远程分支
-// (amend 会改写历史,已推送则需 force push 覆盖)
-func isHeadPushed() bool {
-	cmd := exec.Command("git", "branch", "-r", "--contains", "HEAD")
+// isCommitPushed 判断指定提交是否已存在于任何远程分支
+// (历史改写前提示用:改写已推送的提交需要 force push 覆盖)
+func isCommitPushed(hash string) bool {
+	cmd := exec.Command("git", "branch", "-r", "--contains", hash)
 	output, err := cmd.Output()
 	if err != nil {
 		return false
 	}
 	return len(strings.TrimSpace(string(output))) > 0
+}
+
+// isHeadPushed 判断 HEAD 提交是否已推送
+func isHeadPushed() bool {
+	return isCommitPushed("HEAD")
 }
 
 // getUpstreamRef 返回当前分支上游引用(origin/main 形式),无上游返回空串
@@ -116,8 +121,7 @@ func splitUpstreamRef(upstream string) (remote, branch string) {
 // 否则保留原消息(--no-edit)。
 func executeAmend(files []string, message string) error {
 	if len(files) > 0 {
-		args := []string{"add"}
-		args = append(args, files...)
+		args := append([]string{"add", "--"}, files...)
 		if _, err := command.RunCmdWithSpinnerOptions("git", args,
 			i18n.T("git.add.selected.loading"),
 			i18n.T("git.add.selected.success"),
@@ -142,16 +146,16 @@ func executeAmend(files []string, message string) error {
 	return err
 }
 
-// forcePushAmended amend 后可选强制推送(force-with-lease 安全覆盖):
-// 仅在有上游且用户确认时执行。
-func forcePushAmended() error {
+// forcePushRewritten 历史改写后可选强制推送(force-with-lease 安全覆盖):
+// 仅在有上游且用户确认时执行。amend 与 fixup 共用。
+func forcePushRewritten(confirm func(string) bool) error {
 	upstream := getUpstreamRef()
 	if upstream == "" {
-		logs.Info(i18n.T("amend.force.no.upstream"))
+		logs.Info(i18n.T("history.force.no.upstream"))
 		return nil
 	}
-	if !amendConfirm(fmt.Sprintf(i18n.T("amend.force.confirm"), upstream)) {
-		logs.Info(i18n.T("amend.force.skipped"))
+	if !confirm(fmt.Sprintf(i18n.T("history.force.confirm"), upstream)) {
+		logs.Info(i18n.T("history.force.skipped"))
 		return nil
 	}
 
@@ -159,8 +163,8 @@ func forcePushAmended() error {
 
 	_, err := command.RunCmdWithSpinnerOptions("git",
 		[]string{"push", "--force-with-lease", remote, branch},
-		fmt.Sprintf(i18n.T("amend.force.loading"), remote),
-		fmt.Sprintf(i18n.T("amend.force.success"), upstream),
+		fmt.Sprintf(i18n.T("history.force.loading"), remote),
+		fmt.Sprintf(i18n.T("history.force.success"), upstream),
 		true)
 	return err
 }
@@ -201,6 +205,9 @@ func Amend() error {
 	}
 
 	var files []string
+	// picked 为用户勾选集(含已在暂存区的记录),files 为可安全 git add 的路径:
+	// 暂存的重命名/删除旧路径已不存在,交给 git add 会让整批 pathspec 失败
+	var picked []string
 	if appendFiles {
 		fileStatus, err := getFileStatuses()
 		if err != nil {
@@ -222,11 +229,12 @@ func Amend() error {
 			})
 		}
 
-		files, err = amendFilesSelect(fileOptions)
-		if err != nil || len(files) == 0 {
+		picked, err = amendFilesSelect(fileOptions)
+		if err != nil || len(picked) == 0 {
 			logs.Info(i18n.T("amend.cancelled"))
 			return nil
 		}
+		files = selectedFilePaths(fileStatus, picked)
 	}
 
 	// 暂存区额外内容防护:commit --amend 会把暂存区全部内容并入上次提交。
@@ -236,8 +244,8 @@ func Amend() error {
 	if err != nil {
 		return err
 	}
-	selected := make(map[string]bool, len(files))
-	for _, f := range files {
+	selected := make(map[string]bool, len(picked))
+	for _, f := range picked {
 		selected[f] = true
 	}
 	var extras []string
@@ -273,7 +281,7 @@ func Amend() error {
 
 	// 改写前已推送:提供 force-with-lease 安全覆盖远程的机会
 	if pushedBefore {
-		return forcePushAmended()
+		return forcePushRewritten(amendConfirm)
 	}
 	return nil
 }
