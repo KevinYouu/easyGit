@@ -102,12 +102,21 @@ func (m *multiInputModel) Init() tea.Cmd {
 	return m.inputs[0].Focus()
 }
 
-// Update 处理键盘导航与输入
+// Update 处理键盘导航、输入与粘贴
 func (m *multiInputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.layoutInputs()
+	case tea.PasteMsg:
+		content := normalizePaste(msg.Content, pasteSingleLine)
+		if content == "" {
+			return m, nil
+		}
+		m.errMsg = ""
+		var cmd tea.Cmd
+		m.inputs[m.focused], cmd = m.inputs[m.focused].Update(tea.PasteMsg{Content: content})
+		return m, cmd
 	case tea.KeyPressMsg:
 		switch {
 		case key.Matches(msg, quitBinding):

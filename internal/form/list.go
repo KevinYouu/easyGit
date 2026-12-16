@@ -71,8 +71,20 @@ func (m *listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyLayout()
 		return m, nil
 
+	case tea.PasteMsg:
+		// bracketed paste 整段到达:过滤中追加,未过滤时自动进入过滤模式
+		content := normalizePaste(msg.Content, pasteSingleLine)
+		if content == "" {
+			return m, nil
+		}
+		m.filtering = true
+		m.filter += content
+		m.applyFilter()
+		return m, nil
+
 	case tea.KeyPressMsg:
-		// 过滤输入模式:可打印字符直接进入过滤词(含空格/粘贴),特殊键另行处理
+		// 过滤输入模式:可打印字符直接进入过滤词(含空格),
+		// 无 bracketed paste 的终端以多字符 Text 一次到达
 		if m.filtering {
 			return m.updateFilterKey(msg)
 		}
@@ -114,7 +126,7 @@ func (m *listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-// updateFilterKey 过滤输入模式的键处理:可打印字符(含空格/粘贴)追加进
+// updateFilterKey 过滤输入模式的键处理:可打印字符(含空格)追加进
 // 过滤词并即时过滤;Enter 完成过滤(保留结果),Esc 清除过滤并退出。
 func (m *listModel) updateFilterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if text := msg.Key().Text; text != "" {

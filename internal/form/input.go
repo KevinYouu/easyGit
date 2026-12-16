@@ -66,7 +66,7 @@ func NewInputFormWithSuggestions(title string, value *string, validate func(stri
 		).WithTheme(theme.GetCompactTheme()).
 			WithShowHelp(false),
 		helpKeys,
-	)
+	).withPastePolicy(pasteSingleLine)
 }
 
 // InputSpec 单页多输入表单的一项:标题、默认值与可选描述
@@ -137,7 +137,7 @@ func NewOptionalInputForm(title string, value *string) *Form {
 		).WithTheme(theme.GetCompactTheme()).
 			WithShowHelp(false),
 		inputHelpKeys(),
-	)
+	).withPastePolicy(pasteSingleLine)
 }
 
 // InputWithValidate 输入表单,支持自定义校验(非空校验通过后执行),

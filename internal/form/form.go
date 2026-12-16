@@ -19,10 +19,11 @@ import (
 type Form struct {
 	*huh.Form
 	helpKeys          []HelpKey
-	dividerAfterTitle bool    // 标题下方渲染全宽分隔线(列表类表单,见 newForm 子类设置)
-	initialMsg        tea.Msg // 首帧前派发一次的消息(修正字段初始光标/视图,见 WithInitialMsg)
-	width             int     // 最近一次窗口宽度
-	height            int     // 最近一次窗口高度
+	pastePolicy       pastePolicy // 粘贴内容归一化策略(见 normalizePaste)
+	dividerAfterTitle bool        // 标题下方渲染全宽分隔线(列表类表单,见 newForm 子类设置)
+	initialMsg        tea.Msg     // 首帧前派发一次的消息(修正字段初始光标/视图,见 WithInitialMsg)
+	width             int         // 最近一次窗口宽度
+	height            int         // 最近一次窗口高度
 }
 
 // newForm 包装 huh 表单并绑定帮助栏键位。
@@ -50,10 +51,11 @@ func newForm(f *huh.Form, keys []HelpKey, customize ...func(*huh.KeyMap)) *Form 
 		f.WithInput(&lineReader{br: stdinBuf})
 	}
 	return &Form{
-		Form:     f,
-		helpKeys: keys,
-		width:    defaultTermWidth,
-		height:   defaultTermHeight,
+		Form:        f,
+		helpKeys:    keys,
+		pastePolicy: pasteRaw,
+		width:       defaultTermWidth,
+		height:      defaultTermHeight,
 	}
 }
 
@@ -66,6 +68,12 @@ func (f *Form) Init() tea.Cmd {
 	msg := f.initialMsg
 	f.initialMsg = nil
 	return tea.Batch(f.Form.Init(), func() tea.Msg { return msg })
+}
+
+// withPastePolicy 设置粘贴内容归一化策略并返回自身(构造器链式调用)。
+func (f *Form) withPastePolicy(p pastePolicy) *Form {
+	f.pastePolicy = p
+	return f
 }
 
 // WithInitialMsg 让表单在启动后派发一次指定消息,用于修正字段的初始
@@ -82,9 +90,12 @@ func (f *Form) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if wsm, ok := msg.(tea.WindowSizeMsg); ok {
 		f.width, f.height = wsm.Width, wsm.Height
 	}
+	if pm, ok := msg.(tea.PasteMsg); ok {
+		msg = tea.PasteMsg{Content: normalizePaste(pm.Content, f.pastePolicy)}
+	}
 	m, cmd := f.Form.Update(msg)
 	if mf, ok := m.(*huh.Form); ok {
-		return &Form{Form: mf, helpKeys: f.helpKeys, dividerAfterTitle: f.dividerAfterTitle, initialMsg: f.initialMsg, width: f.width, height: f.height}, cmd
+		return &Form{Form: mf, helpKeys: f.helpKeys, pastePolicy: f.pastePolicy, dividerAfterTitle: f.dividerAfterTitle, initialMsg: f.initialMsg, width: f.width, height: f.height}, cmd
 	}
 	return f, cmd
 }

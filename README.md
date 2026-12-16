@@ -151,7 +151,7 @@ easyGit push-selected  # or: easyGit ps
 easyGit init
 ```
 
-> 💡 **Tips**: In any selection list (commits, branches, tags, files) press `/` to filter by text. In the commit message input, press ↑/↓ to reuse one of your last 10 messages.
+> 💡 **Tips**: In any selection list (commits, branches, tags, files) press `/` to filter by text, or paste a keyword directly. In the commit message input, press ↑/↓ to reuse one of your last 10 messages.
 
 ### Advanced Operations
 

@@ -59,7 +59,7 @@ func newTextInputForm(title string, value *string, allowEmpty bool) *Form {
 			WithShowHelp(false),
 		textInputHelpKeys(),
 		applyTextInputKeyMap,
-	).WithInitialMsg(tea.KeyPressMsg{Code: tea.KeyHome, Mod: tea.ModCtrl})
+	).WithInitialMsg(tea.KeyPressMsg{Code: tea.KeyHome, Mod: tea.ModCtrl}).withPastePolicy(pasteMultiline)
 }
 
 // NewTextInputForm 构造必填多行文本表单(TextInput 与渲染测试共用构造路径)。

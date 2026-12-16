@@ -145,6 +145,79 @@ func pumpInit(t *testing.T, model tea.Model) tea.Model {
 	return model
 }
 
+// TestInputFormPasteNormalized 单行输入粘贴:CRLF/尾随换行折叠为单空格,
+// ANSI 剥离,不残留 \r/\n 被 textinput 替换成空格。
+func TestInputFormPasteNormalized(t *testing.T) {
+	value := ""
+	form := NewInputForm("标题", &value)
+	form = dispatchInitCmd(form)
+	m, _ := form.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	form = m.(*Form)
+
+	m, cmd := form.Update(tea.PasteMsg{Content: "main\r\n"})
+	form = dispatchCmd(m.(*Form), cmd)
+	if value != "main" {
+		t.Fatalf("粘贴 main\\r\\n 后 value = %q, want main", value)
+	}
+
+	m, cmd = form.Update(tea.PasteMsg{Content: "\x1b[1mfix\x1b[0m\r\n\r\nbug\n"})
+	_ = dispatchCmd(m.(*Form), cmd)
+	if value != "mainfix bug" {
+		t.Fatalf("多段粘贴后 value = %q, want %q", value, "mainfix bug")
+	}
+}
+
+// TestTextFormPasteNormalized 多行文本粘贴:CRLF 规范为 LF,不产生双换行。
+func TestTextFormPasteNormalized(t *testing.T) {
+	value := ""
+	form := NewTextInputForm("消息", &value)
+	form = dispatchInitCmd(form)
+	m, _ := form.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	form = m.(*Form)
+
+	m, cmd := form.Update(tea.PasteMsg{Content: "a\r\nb"})
+	_ = dispatchCmd(m.(*Form), cmd)
+	if value != "a\nb" {
+		t.Fatalf("粘贴 a\\r\\nb 后 value = %q, want %q", value, "a\nb")
+	}
+}
+
+// TestMultiInputPaste 多输入表单粘贴:CRLF 折叠为单空格、ANSI 剥离,
+// 粘贴不推进字段、不清空其他字段。
+func TestMultiInputPaste(t *testing.T) {
+	specs := []InputSpec{
+		{Title: "版本"},
+		{Title: "消息"},
+	}
+	values := []string{"", ""}
+	ptrs := make([]*string, len(values))
+	for i := range values {
+		ptrs[i] = &values[i]
+	}
+	m := pumpInit(t, newMultiInputModel(specs, ptrs, nil)).(*multiInputModel)
+	m = pumpForm(t, m, tea.WindowSizeMsg{Width: 80, Height: 12}).(*multiInputModel)
+
+	m = pumpForm(t, m, tea.PasteMsg{Content: "v1\r\n"}).(*multiInputModel)
+	if got := m.inputs[0].Value(); got != "v1" {
+		t.Fatalf("粘贴后值 = %q, want v1", got)
+	}
+	if m.focused != 0 {
+		t.Fatalf("粘贴不应推进字段, focused = %d", m.focused)
+	}
+
+	m = pumpForm(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}).(*multiInputModel)
+	if m.focused != 1 {
+		t.Fatalf("Enter 应推进到字段 2, focused = %d", m.focused)
+	}
+	m = pumpForm(t, m, tea.PasteMsg{Content: "\x1b[1mfix\x1b[0m\r\n\r\nbug\n"}).(*multiInputModel)
+	if got := m.inputs[1].Value(); got != "fix bug" {
+		t.Fatalf("多段粘贴后值 = %q, want %q", got, "fix bug")
+	}
+	if got := m.inputs[0].Value(); got != "v1" {
+		t.Fatalf("粘贴不应清空其他字段, 字段1 = %q", got)
+	}
+}
+
 // TestMultiInput_Construction 单页多输入表单构造断言(自绘三列模型):
 // 空 specs 直接返回空;默认值写入字段;Enter/↓ 逐字段推进(空值校验不推进)、
 // shift+tab/↑ 回退、末字段提交,与帮助栏「↑/↓ 导航、继续/提交、取消」键位语义一致。

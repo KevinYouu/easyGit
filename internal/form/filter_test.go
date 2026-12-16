@@ -291,4 +291,45 @@ func TestFilterPaste(t *testing.T) {
 	}
 }
 
+// TestFilterBracketedPaste bracketed paste 整段到达:过滤中追加,
+// 未过滤时自动进入过滤模式,CRLF/尾随换行归一,空内容 no-op。
+func TestFilterBracketedPaste(t *testing.T) {
+	options := filterTestOptions()
+	m := newListModel("标题", options, ListSingle, false, nil)
+	m.width = 100
+	m.height = 20
+	m.applyLayout()
+
+	// 未过滤时粘贴:自动进入过滤模式并应用
+	next, _ := m.Update(tea.PasteMsg{Content: "fix\r\n"})
+	m = next.(*listModel)
+	if !m.filtering {
+		t.Fatal("未过滤时粘贴应进入过滤模式")
+	}
+	if m.filter != "fix" {
+		t.Fatalf("粘贴后 filter = %q, want fix", m.filter)
+	}
+	if len(m.visible) != 1 || m.visible[0] != 1 {
+		t.Fatalf("visible = %v, want [1]", m.visible)
+	}
+
+	// 过滤中继续粘贴:追加并实时过滤
+	next, _ = m.Update(tea.PasteMsg{Content: ": filter"})
+	m = next.(*listModel)
+	if m.filter != "fix: filter" {
+		t.Fatalf("追加粘贴后 filter = %q, want %q", m.filter, "fix: filter")
+	}
+	if len(m.visible) != 1 || m.visible[0] != 1 {
+		t.Fatalf("追加后 visible = %v, want [1]", m.visible)
+	}
+
+	// 空粘贴(仅空白/换行)不改变状态
+	before := m.filter
+	next, _ = m.Update(tea.PasteMsg{Content: "\r\n \n"})
+	m = next.(*listModel)
+	if m.filter != before || len(m.visible) != 1 {
+		t.Fatalf("空粘贴不应改变过滤: filter=%q visible=%v", m.filter, m.visible)
+	}
+}
+
 var _ = fmt.Sprintf
