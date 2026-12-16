@@ -86,7 +86,7 @@ func PushSelected() error {
 	if len(stagePaths) > 0 {
 		allCommands = append(allCommands, command.CommandInfo{
 			Command:     "git",
-			Args:        append([]string{"add", "--"}, stagePaths...),
+			Args:        append([]string{"add", "--"}, resolveAbsolutePaths(stagePaths)...),
 			Description: i18n.T("git.add.selected.description"),
 			LoadingMsg:  i18n.T("git.add.selected.loading"),
 			SuccessMsg:  i18n.T("git.add.selected.success"),

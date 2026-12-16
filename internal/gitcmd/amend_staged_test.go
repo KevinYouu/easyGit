@@ -1,6 +1,8 @@
 package gitcmd
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -62,6 +64,44 @@ func TestListStagedFiles(t *testing.T) {
 }
 
 // ─── 交互流程:暂存额外内容防护 ──────────────────────────────────────────────
+
+// TestAmendFlowFilesFromSubdir 在子目录内运行:状态列表给的是仓库根相对路径,
+// 直接用当前目录解析会把整批 pathspec 判成不存在(am 报 adding selected files 失败)
+func TestAmendFlowFilesFromSubdir(t *testing.T) {
+	repoDir := setupTwoBranchRepo(t)
+	subDir := filepath.Join(repoDir, "docs", "analysis")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatalf("mkdir failed: %v", err)
+	}
+	writeFile(t, repoDir, "docs/analysis/note.md", "note\n")
+
+	restoreMenu := stubMenu(t, &amendActionMenu, "files")
+	defer restoreMenu()
+
+	oldSelect := amendFilesSelect
+	amendFilesSelect = func(options []config.Option) ([]string, error) {
+		return []string{"docs/analysis/note.md"}, nil
+	}
+	defer func() { amendFilesSelect = oldSelect }()
+
+	oldConfirm := amendConfirm
+	amendConfirm = func(string) bool { return true }
+	defer func() { amendConfirm = oldConfirm }()
+
+	if err := os.Chdir(subDir); err != nil {
+		t.Fatalf("chdir failed: %v", err)
+	}
+	defer os.Chdir(repoDir)
+
+	if err := Amend(); err != nil {
+		t.Fatalf("Amend() error = %v", err)
+	}
+
+	out, _ := execOutput(t, repoDir, "show", "--name-only", "--pretty=format:", "HEAD")
+	if !strings.Contains(out, "docs/analysis/note.md") {
+		t.Errorf("HEAD 提交应含 docs/analysis/note.md:\n%s", out)
+	}
+}
 
 // TestAmendFlowStagedExtrasAccepted 追加模式下,未勾选的既有暂存文件触发警告,
 // 确认后随 amend 一并并入上次提交。

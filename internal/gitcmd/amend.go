@@ -121,7 +121,7 @@ func splitUpstreamRef(upstream string) (remote, branch string) {
 // 否则保留原消息(--no-edit)。
 func executeAmend(files []string, message string) error {
 	if len(files) > 0 {
-		args := append([]string{"add", "--"}, files...)
+		args := append([]string{"add", "--"}, resolveAbsolutePaths(files)...)
 		if _, err := command.RunCmdWithSpinnerOptions("git", args,
 			i18n.T("git.add.selected.loading"),
 			i18n.T("git.add.selected.success"),

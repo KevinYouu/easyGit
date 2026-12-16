@@ -2,6 +2,8 @@ package gitcmd
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -127,6 +129,34 @@ func TestFixupEndToEnd(t *testing.T) {
 		}
 		if content := readFileContent(t, dir, "untracked.txt"); content != "keep\n" {
 			t.Errorf("未跟踪文件应保留, got %q", content)
+		}
+	})
+
+	t.Run("子目录内折叠未提交改动", func(t *testing.T) {
+		dir := setupTwoBranchRepo(t)
+		writeFile(t, dir, "g.txt", "g\n")
+		testutil.RunGitCommand(t, dir, "add", "g.txt")
+		testutil.RunGitCommand(t, dir, "commit", "-q", "-m", "add g")
+		target := shortHashRev(t, dir, "HEAD~1")
+
+		writeFile(t, dir, "f.txt", "folded\n")
+		stubFixupSelection(t, fixupModeChanges, target, []string{"f.txt"})
+
+		subDir := filepath.Join(dir, "docs", "analysis")
+		if err := os.MkdirAll(subDir, 0o755); err != nil {
+			t.Fatalf("mkdir failed: %v", err)
+		}
+		if err := os.Chdir(subDir); err != nil {
+			t.Fatalf("chdir failed: %v", err)
+		}
+		t.Cleanup(func() { os.Chdir(dir) })
+
+		if err := Fixup(); err != nil {
+			t.Fatalf("Fixup() error = %v", err)
+		}
+		assertCommitCount(t, dir, 2)
+		if content := gitShowFile(t, dir, "HEAD~1", "f.txt"); content != "folded\n" {
+			t.Errorf("目标提交应包含折叠内容, got %q", content)
 		}
 	})
 

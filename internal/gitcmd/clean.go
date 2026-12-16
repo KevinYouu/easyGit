@@ -69,7 +69,7 @@ func splitNonEmptyLines(output string) []string {
 
 // discardTrackedChanges 还原已跟踪文件到 HEAD(工作区+暂存区一并恢复)
 func discardTrackedChanges(files []string) error {
-	args := append([]string{"checkout", "HEAD", "--"}, files...)
+	args := append([]string{"checkout", "HEAD", "--"}, resolveAbsolutePaths(files)...)
 	_, err := command.RunCmdWithSpinnerOptions("git", args,
 		i18n.T("clean.discard.loading"),
 		fmt.Sprintf(i18n.T("clean.discard.success"), len(files)),

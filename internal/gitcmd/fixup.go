@@ -308,7 +308,7 @@ func fixupChanges(commits []Commit, hashes []string, targetIndex int) error {
 
 	// 勾选项可能全部已在暂存区(暂存的修改/重命名/删除),此时无需 git add
 	if len(files) > 0 {
-		if _, err := command.RunCmdWithSpinnerOptions("git", append([]string{"add", "--"}, files...),
+		if _, err := command.RunCmdWithSpinnerOptions("git", append([]string{"add", "--"}, resolveAbsolutePaths(files)...),
 			i18n.T("fixup.add.loading"),
 			i18n.T("fixup.add.success"),
 			false); err != nil {
@@ -349,7 +349,7 @@ func fixupChanges(commits []Commit, hashes []string, targetIndex int) error {
 		if len(added) == 0 {
 			return
 		}
-		if _, err := command.RunCmdWithSpinnerOptions("git", append([]string{"reset", "-q", "--"}, added...),
+		if _, err := command.RunCmdWithSpinnerOptions("git", append([]string{"reset", "-q", "--"}, resolveAbsolutePaths(added)...),
 			i18n.T("fixup.unstage.loading"),
 			i18n.T("fixup.unstage.success"),
 			false); err != nil {
