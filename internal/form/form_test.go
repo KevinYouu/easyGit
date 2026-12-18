@@ -416,6 +416,17 @@ func TestRunAccessibleList(t *testing.T) {
 		}
 	})
 
+	t.Run("多选 a = 全选", func(t *testing.T) {
+		var buf bytes.Buffer
+		vals, err := runAccessibleList(&buf, strings.NewReader("a\n"), "标题", options, ListMulti)
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if len(vals) != 3 || vals[0] != "soft" || vals[1] != "hard" || vals[2] != "mixed" {
+			t.Errorf("vals = %v, want [soft hard mixed]", vals)
+		}
+	})
+
 	t.Run("多选空行 = 全不选", func(t *testing.T) {
 		var buf bytes.Buffer
 		vals, err := runAccessibleList(&buf, strings.NewReader("\n"), "标题", options, ListMulti)

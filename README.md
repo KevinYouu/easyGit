@@ -151,7 +151,7 @@ easyGit push-selected  # or: easyGit ps
 easyGit init
 ```
 
-> 💡 **Tips**: In any selection list (commits, branches, tags, files) press `/` to filter by text, or paste a keyword directly. In the commit message input, press ↑/↓ to reuse one of your last 10 messages.
+> 💡 **Tips**: In any selection list (commits, branches, tags, files) press `/` to filter by text, or paste a keyword directly; in multi-select lists press `a` to select/deselect all visible items (only filtered results when a filter is active). In the commit message input, press ↑/↓ to reuse one of your last 10 messages.
 
 ### Advanced Operations
 
@@ -174,7 +174,7 @@ easyGit branch-create  # or: easyGit bc
 # Manage stashes (save / browse / apply / drop / clear)
 easyGit stash  # or: easyGit st
 
-# Amend the last commit (message / append files, safe force-push guidance)
+# Amend the last commit (append files / message, safe force-push guidance)
 easyGit amend  # or: easyGit am
 
 # Undo: restore HEAD to a previous checkpoint via reflog

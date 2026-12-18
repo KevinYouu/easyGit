@@ -292,6 +292,30 @@ func TestAmendFlowFiles(t *testing.T) {
 	}
 }
 
+// TestAmendActionMenuFilesFirst 操作菜单顺序:追加文件在最前,其次仅改消息,最后两者都做
+func TestAmendActionMenuFilesFirst(t *testing.T) {
+	setupTwoBranchRepo(t)
+
+	oldMenu := amendActionMenu
+	amendActionMenu = func(options []config.Option) (string, error) {
+		want := []string{"files", "message", "both"}
+		if len(options) != len(want) {
+			t.Fatalf("options 数量 = %d, want %d", len(options), len(want))
+		}
+		for i, value := range want {
+			if options[i].Value != value {
+				t.Errorf("options[%d] = %q, want %q", i, options[i].Value, value)
+			}
+		}
+		return "", errUserAbortedStub
+	}
+	defer func() { amendActionMenu = oldMenu }()
+
+	if err := Amend(); err != nil {
+		t.Errorf("Esc 取消不应报错, got %v", err)
+	}
+}
+
 // TestAmendFlowEsc 操作菜单 Esc 直接退出
 func TestAmendFlowEsc(t *testing.T) {
 	setupTwoBranchRepo(t)

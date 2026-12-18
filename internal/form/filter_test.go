@@ -225,6 +225,46 @@ func TestFilterMultiSelect(t *testing.T) {
 	}
 }
 
+// TestMultiSelectToggleAll a 全选/取消全选:过滤后只作用于当前可见项
+func TestMultiSelectToggleAll(t *testing.T) {
+	options := filterTestOptions()
+	m := newListModel("标题", options, ListMulti, false, nil)
+	m.width = 100
+	m.height = 20
+	m.applyLayout()
+
+	m = pumpFilter(m, "a")
+	for i := range options {
+		if !m.selected[i] {
+			t.Fatalf("a 应全选全部选项, 缺少索引 %d", i)
+		}
+	}
+	m = pumpFilter(m, "a")
+	for i := range options {
+		if m.selected[i] {
+			t.Fatalf("再次按 a 应取消全选, 索引 %d 仍选中", i)
+		}
+	}
+
+	// 过滤后按 a 只选中可见项(feat: add search 0 / feat: add filter 3)
+	m = pumpFilter(m, "/", "feat", "enter", "a")
+	if !m.selected[0] || !m.selected[3] {
+		t.Fatal("a 应选中全部可见匹配项")
+	}
+	if m.selected[1] || m.selected[2] || m.selected[4] {
+		t.Fatal("a 不应选中不可见项")
+	}
+	// 可见项已全选时再按 a 只取消可见项,不可见项的选中状态保留
+	m.selected[1] = true
+	m = pumpFilter(m, "a")
+	if m.selected[0] || m.selected[3] {
+		t.Fatal("再次按 a 应取消可见项")
+	}
+	if !m.selected[1] {
+		t.Fatal("不可见项的选中状态应保留")
+	}
+}
+
 // TestFilterRenderTitle 过滤状态渲染:输入模式帮助栏切换为清除/完成
 func TestFilterRenderTitle(t *testing.T) {
 	options := filterTestOptions()

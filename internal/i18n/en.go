@@ -384,6 +384,7 @@ var enTranslations = map[string]string{
 	"form.help.newline":      "New line",
 	"form.help.next":         "Next/Submit",
 	"form.help.toggle":       "Toggle",
+	"form.help.select_all":   "Select all",
 	"form.help.history":      "Choose history message",
 	"form.help.filter":       "Filter",
 	"form.help.filter.clear": "Clear filter",

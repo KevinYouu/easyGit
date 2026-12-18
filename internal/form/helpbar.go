@@ -44,6 +44,7 @@ func multiSelectHelpKeys() []HelpKey {
 	return []HelpKey{
 		{Key: "↑/↓", Action: i18n.T("form.help.navigate")},
 		{Key: "Space", Action: i18n.T("form.help.toggle")},
+		{Key: "a", Action: i18n.T("form.help.select_all")},
 		{Key: "Enter", Action: i18n.T("form.help.confirm")},
 		{Key: "/", Action: i18n.T("form.help.filter")},
 		{Key: "Esc", Action: i18n.T("form.help.cancel")},

@@ -170,7 +170,7 @@ func forcePushRewritten(confirm func(string) bool) error {
 }
 
 // Amend 交互式修改上次提交:
-// 三选一:仅改消息(预填原消息)/ 追加文件到上次提交 / 两者都做;
+// 三选一:追加文件到上次提交 / 仅改消息(预填原消息)/ 两者都做;
 // HEAD 已推送时先警告需 force push 并确认,完成后可选用
 // force-with-lease 安全覆盖远程。
 func Amend() error {
@@ -181,8 +181,8 @@ func Amend() error {
 	}
 
 	options := []config.Option{
-		{Label: i18n.T("amend.option.message"), Description: i18n.T("amend.option.message.desc"), Value: "message"},
 		{Label: i18n.T("amend.option.files"), Description: i18n.T("amend.option.files.desc"), Value: "files"},
+		{Label: i18n.T("amend.option.message"), Description: i18n.T("amend.option.message.desc"), Value: "message"},
 		{Label: i18n.T("amend.option.both"), Description: i18n.T("amend.option.both.desc"), Value: "both"},
 	}
 

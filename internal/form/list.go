@@ -114,6 +114,12 @@ func (m *listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.rebuildRows()
 			}
 			return m, nil
+		case "a":
+			// 仅多选支持 a 全选/取消全选当前可见项(过滤后只作用于筛选结果)
+			if m.kind == ListMulti {
+				m.toggleAllVisible()
+			}
+			return m, nil
 		case "up", "k":
 			m.moveCursor(-1)
 			return m, nil
@@ -166,6 +172,21 @@ func (m *listModel) applyFilter() {
 		m.cursor = -1
 	}
 	m.scrollTop = 0
+	m.rebuildRows()
+}
+
+// toggleAllVisible 全选/取消全选当前可见项:可见项已全选则全部取消,否则全部选中。
+func (m *listModel) toggleAllVisible() {
+	allSelected := len(m.visible) > 0
+	for _, idx := range m.visible {
+		if !m.selected[idx] {
+			allSelected = false
+			break
+		}
+	}
+	for _, idx := range m.visible {
+		m.selected[idx] = !allSelected
+	}
 	m.rebuildRows()
 }
 
@@ -671,6 +692,14 @@ func runAccessibleList(w io.Writer, r io.Reader, title string, options []config.
 		// 多选空行 = 全不选
 		if kind == ListMulti && line == "" {
 			return nil, nil
+		}
+		// 多选 a = 全选
+		if kind == ListMulti && strings.EqualFold(line, "a") {
+			values := make([]string, 0, len(options))
+			for _, opt := range options {
+				values = append(values, opt.Value)
+			}
+			return values, nil
 		}
 		if kind == ListSingle {
 			n, err := strconv.Atoi(line)

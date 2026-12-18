@@ -384,6 +384,7 @@ var zhTranslations = map[string]string{
 	"form.help.newline":      "换行",
 	"form.help.next":         "继续/提交",
 	"form.help.toggle":       "选择/取消",
+	"form.help.select_all":   "全选",
 	"form.help.history":      "选择历史消息",
 	"form.help.filter":       "筛选",
 	"form.help.filter.clear": "清除筛选",
